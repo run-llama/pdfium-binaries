@@ -745,7 +745,7 @@ index 9a45bbd..f8aa5bb 100644
  FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV
  FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
    auto* pFont = CPDFFontFromFPDFFont(font);
-@@ -870,6 +918,168 @@ FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
+@@ -870,6 +918,204 @@ FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
    return FPDFGlyphPathFromCFXPath(pPath);
  }
  
@@ -909,6 +909,42 @@ index 9a45bbd..f8aa5bb 100644
 +    return -1;
 +  }
 +  return pFont->GlyphFromCharCode(char_code, nullptr);
++}
++
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFTextObj_CountGlyphs(FPDF_PAGEOBJECT text_object) {
++  CPDF_TextObject* text = CPDFTextObjectFromFPDFPageObject(text_object);
++  if (!text) {
++    return -1;
++  }
++  return pdfium::checked_cast<int>(text->CountChars());
++}
++
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFTextObj_GetGlyphs(FPDF_PAGEOBJECT text_object,
++                      int start_index,
++                      int count,
++                      FPDF_GLYPH_LP* buffer) {
++  CPDF_TextObject* text = CPDFTextObjectFromFPDFPageObject(text_object);
++  if (!text || !buffer || start_index < 0 || count <= 0) {
++    return -1;
++  }
++  auto out = UNSAFE_BUFFERS(pdfium::span(buffer, static_cast<size_t>(count)));
++  const size_t start = static_cast<size_t>(start_index);
++  size_t glyph = 0;
++  size_t written = 0;
++  for (size_t i = 0; i < text->CountItems() && written < out.size(); ++i) {
++    CPDF_TextObject::Item item = text->GetItemInfo(i);
++    // TJ kerning entries draw nothing.
++    if (item.char_code_ == CPDF_Font::kInvalidCharCode || glyph++ < start) {
++      continue;
++    }
++    out[written].char_code = item.char_code_;
++    out[written].x = item.origin_.x;
++    out[written].y = item.origin_.y;
++    ++written;
++  }
++  return pdfium::checked_cast<int>(written);
 +}
 +
  FPDF_EXPORT int FPDF_CALLCONV
@@ -1125,7 +1161,7 @@ index 77fa19c..3551d9a 100644
  // Experimental API.
  // Get the glyphpath describing how to draw a font glyph.
  //
-@@ -1743,6 +1798,78 @@ FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV FPDFFont_GetGlyphPath(FPDF_FONT font,
+@@ -1743,6 +1798,118 @@ FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV FPDFFont_GetGlyphPath(FPDF_FONT font,
                                                                 uint32_t glyph,
                                                                 float font_size);
  
@@ -1200,6 +1236,46 @@ index 77fa19c..3551d9a 100644
 +// Returns the glyph index (>= 0), or -1 on invalid font.
 +FPDF_EXPORT int FPDF_CALLCONV
 +FPDFFont_GetCharGlyphIndex(FPDF_FONT font, uint32_t char_code);
++
++// LlamaParse API.
++// One glyph of a text object, as filled by FPDFTextObj_GetGlyphs.
++//   char_code - the glyph's char code in the object's font.
++//   x, y      - the glyph's origin in the object's text space, relative to
++//               the object's origin: the space FPDFText_SetPositions uses,
++//               mapped to page space by FPDFPageObj_GetMatrix.
++typedef struct FPDF_GLYPH_LP_ {
++  unsigned int char_code;
++  float x;
++  float y;
++} FPDF_GLYPH_LP;
++
++// LlamaParse API.
++// Get the number of glyphs |text_object| draws: its char codes, without the
++// kerning entries of a TJ array. Unlike a text page, which is built for
++// reading, this counts every glyph, including repeated spaces and overstrikes.
++//
++//   text_object - handle to a text object.
++//
++// Returns the glyph count, or -1 if |text_object| is not a text object.
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFTextObj_CountGlyphs(FPDF_PAGEOBJECT text_object);
++
++// LlamaParse API.
++// Fill |buffer| with the glyphs of |text_object|, in content-stream order,
++// starting at glyph |start_index|.
++//
++//   text_object - handle to a text object.
++//   start_index - zero-based index of the first glyph.
++//   count       - number of records |buffer| holds.
++//   buffer      - caller-allocated array of at least |count| records.
++//
++// Returns the number of records written (fewer than |count| when the range
++// runs past the last glyph), or -1 on invalid arguments.
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFTextObj_GetGlyphs(FPDF_PAGEOBJECT text_object,
++                      int start_index,
++                      int count,
++                      FPDF_GLYPH_LP* buffer);
 +
  // Experimental API.
  // Get number of segments inside glyphpath.
