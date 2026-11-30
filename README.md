@@ -7,6 +7,7 @@ All additional patches live in `patches/llamaparse/`. The patches expose functio
 - Charcode-based glyph width and path retrieval (`FPDFFont_GetGlyphWidthFromCharCode`, `FPDFFont_GetGlyphPathFromCharCode`)
 - Original character code access (`FPDFText_GetCharCode`)
 - Batched per-character info retrieval (`FPDFText_GetCharInfoBatch`) — one call fills unicode, char code, char type, render mode, font size, and strict/loose char boxes for a whole index range, replacing several FFI round-trips per character
+- Per-object glyph access (`FPDFTextObj_CountGlyphs`, `FPDFTextObj_GetGlyphs`): every glyph a text object draws, with its char code and text-space origin, including the repeated spaces and overstrikes a text page drops
 - Annotation object numbers (`FPDFAnnot_GetObjNum`)
 - Structure element child object numbers (`FPDF_StructElement_GetChildObjNum`)
 
