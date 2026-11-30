@@ -1197,7 +1197,7 @@ index 77fa19c..3551d9a 100644
  // Experimental API.
  // Get the glyphpath describing how to draw a font glyph.
  //
-@@ -1743,6 +1798,118 @@ FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV FPDFFont_GetGlyphPath(FPDF_FONT font,
+@@ -1743,6 +1798,121 @@ FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV FPDFFont_GetGlyphPath(FPDF_FONT font,
                                                                 uint32_t glyph,
                                                                 float font_size);
  
@@ -1277,8 +1277,11 @@ index 77fa19c..3551d9a 100644
 +// One glyph of a text object, as filled by FPDFTextObj_GetGlyphs.
 +//   char_code - the glyph's char code in the object's font.
 +//   x, y      - the glyph's origin in the object's text space, relative to
-+//               the object's origin: the space FPDFText_SetPositions uses,
-+//               mapped to page space by FPDFPageObj_GetMatrix.
++//               the object's origin; FPDFPageObj_GetMatrix maps it to page
++//               space. For horizontal text, x is the position in the units
++//               FPDFText_SetPositions takes and y is 0. For vertical writing,
++//               the advance is on y and the origin is offset by the font's
++//               vertical origin, so it does not match FPDFText_SetPositions.
 +typedef struct FPDF_GLYPH_LP_ {
 +  unsigned int char_code;
 +  float x;
