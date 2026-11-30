@@ -785,7 +785,7 @@ index 9a45bbd..f8aa5bb 100644
  FPDF_EXPORT FPDF_GLYPHPATH FPDF_CALLCONV
  FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
    auto* pFont = CPDFFontFromFPDFFont(font);
-@@ -870,6 +918,204 @@ FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
+@@ -870,6 +918,200 @@ FPDFFont_GetGlyphPath(FPDF_FONT font, uint32_t glyph, float font_size) {
    return FPDFGlyphPathFromCFXPath(pPath);
  }
  
@@ -957,7 +957,7 @@ index 9a45bbd..f8aa5bb 100644
 +  if (!text) {
 +    return -1;
 +  }
-+  return pdfium::checked_cast<int>(text->CountChars());
++  return pdfium::checked_cast<int>(text->CharCount());
 +}
 +
 +FPDF_EXPORT int FPDF_CALLCONV
@@ -971,14 +971,10 @@ index 9a45bbd..f8aa5bb 100644
 +  }
 +  auto out = UNSAFE_BUFFERS(pdfium::span(buffer, static_cast<size_t>(count)));
 +  const size_t start = static_cast<size_t>(start_index);
-+  size_t glyph = 0;
 +  size_t written = 0;
-+  for (size_t i = 0; i < text->CountItems() && written < out.size(); ++i) {
++  // One item per char code; TJ kernings are not items.
++  for (size_t i = start; i < text->CountItems() && written < out.size(); ++i) {
 +    CPDF_TextObject::Item item = text->GetItemInfo(i);
-+    // TJ kerning entries draw nothing.
-+    if (item.char_code_ == CPDF_Font::kInvalidCharCode || glyph++ < start) {
-+      continue;
-+    }
 +    out[written].char_code = item.char_code_;
 +    out[written].x = item.origin_.x;
 +    out[written].y = item.origin_.y;
