@@ -1,3 +1,43 @@
+diff --git a/core/fpdfapi/edit/cpdf_pagecontentgenerator.cpp b/core/fpdfapi/edit/cpdf_pagecontentgenerator.cpp
+index 207468f..543accd 100644
+--- a/core/fpdfapi/edit/cpdf_pagecontentgenerator.cpp
++++ b/core/fpdfapi/edit/cpdf_pagecontentgenerator.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include "core/fpdfapi/edit/cpdf_pagecontentgenerator.h"
+ 
++#include <cmath>
+ #include <map>
+ #include <memory>
+ #include <optional>
+@@ -999,15 +1000,25 @@ void CPDF_PageContentGenerator::ProcessText(fxcrt::ostringstream* buf,
+   WriteFloat(*buf, pTextObj->GetFontSize()) << " Tf ";
+   *buf << static_cast<int>(pTextObj->GetTextRenderMode()) << " Tr ";
+ 
++  // LlamaParse change. The kernings assume the object's Tc/Tw, so write them.
++  // Always written, so state inherited from earlier streams cannot leak in.
++  WriteFloat(*buf, pTextObj->text_state().GetCharSpace()) << " Tc ";
++  WriteFloat(*buf, pTextObj->text_state().GetWordSpace()) << " Tw ";
++
+   *buf << "[";
+   ByteString text;
++  // LlamaParse change. Skip float-noise kernings so runs stay one string; the
++  // skipped amount carries over, so positions do not drift.
++  float pending_kerning = 0;
+   for (auto [char_code, char_kerning] :
+        fxcrt::Zip(pTextObj->GetCharCodes(), pTextObj->GetCharKernings())) {
+     font->AppendChar(&text, char_code);
+-    if (char_kerning != 0) {
++    pending_kerning += char_kerning;
++    if (std::fabs(pending_kerning) >= 0.01f) {
+       *buf << PDF_HexEncodeString(text.AsStringView()) << " ";
+       text.clear();
+-      WriteFloat(*buf, char_kerning) << " ";
++      WriteFloat(*buf, pending_kerning) << " ";
++      pending_kerning = 0;
+     }
+   }
+   if (!text.IsEmpty()) {
 diff --git a/core/fpdfapi/font/cpdf_cidfont.cpp b/core/fpdfapi/font/cpdf_cidfont.cpp
 index 285efd6..47de57f 100644
 --- a/core/fpdfapi/font/cpdf_cidfont.cpp
